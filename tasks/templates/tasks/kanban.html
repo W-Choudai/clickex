@@ -1,0 +1,27 @@
+{% extends "tasks/base.html" %}
+{% block content %}
+<h1 class="text-2xl font-bold text-gray-800 mb-6">Kanban Board</h1>
+<div class="grid grid-cols-4 gap-4">
+    {% for status, tasks in board.items %}
+    <div class="bg-white rounded-xl shadow p-4">
+        <h2 class="font-semibold text-gray-600 uppercase text-xs mb-3 tracking-wide">
+            {% if status == 'open' %}🔵 Open
+            {% elif status == 'in_progress' %}🟡 In Progress
+            {% elif status == 'pending' %}🟠 Pending
+            {% else %}✅ Done{% endif %}
+            <span class="ml-1 text-gray-400">({{ tasks.count }})</span>
+        </h2>
+        <div class="space-y-2">
+            {% for task in tasks %}
+            <a href="{% url 'task_detail' task.pk %}" class="block border rounded-lg p-3 hover:shadow text-sm">
+                <div class="font-medium text-gray-800">{{ task.title }}</div>
+                <div class="text-xs text-gray-400 mt-1">{{ task.get_priority_display }} · {{ task.assigned_to|default:"Unassigned" }}</div>
+            </a>
+            {% empty %}
+            <p class="text-gray-300 text-xs">No tasks here.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
