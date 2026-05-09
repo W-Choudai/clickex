@@ -52,6 +52,19 @@ class Task(models.Model):
         if self.deadline:
             return (self.deadline - date.today()).days
         return None
+    
+    @property
+    def deadline_label(self):
+        days = self.days_until_deadline
+        if days is None:
+            return None
+        if days < 0:
+            return f"{abs(days)} days overdue"
+        if days == 0:
+            return "Due today"
+        if days <= 3:
+            return f"{days} days left"
+        return None
 
     @property
     def status_color(self):

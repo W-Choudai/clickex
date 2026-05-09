@@ -1,79 +1,127 @@
 {% extends "tasks/base.html" %}
 {% block content %}
 
-<!-- Hamburger Button -->
-<button onclick="toggleOutline()" class="mb-4 flex items-center gap-2 text-sm text-gray-500 hover:text-indigo-600">
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-    </svg>
-    Task Outline
-</button>
+<div class="flex gap-6">
 
-<div class="flex gap-6 relative">
-
-    <!-- Outline Panel -->
-    <div id="outlinePanel" class="hidden w-64 shrink-0">
+    <!-- Task Tree Panel -->
+    <div class="w-56 shrink-0">
         <div class="bg-white rounded-xl shadow p-4 sticky top-4 max-h-[80vh] overflow-y-auto">
-            <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">All Tasks</h2>
-            {% for t in all_tasks %}
-            <div class="mb-1">
-                <!-- Top-level task -->
-                <a href="{% url 'task_detail' t.pk %}"
-                    class="flex items-center gap-1 px-2 py-1.5 rounded text-sm hover:bg-indigo-50
-                    {% if t.pk == task.pk %}bg-indigo-100 text-indigo-700 font-medium{% else %}text-gray-700{% endif %}">
-                    <span class="text-gray-300 text-xs">●</span>
-                    {{ t.title|truncatechars:30 }}
-                </a>
-                <!-- Subtasks -->
-                {% for sub in t.subtasks.all %}
-                <a href="{% url 'task_detail' sub.pk %}"
-                    class="flex items-center gap-1 pl-6 pr-2 py-1 rounded text-xs hover:bg-indigo-50
-                    {% if sub.pk == task.pk %}bg-indigo-100 text-indigo-700 font-medium{% else %}text-gray-500{% endif %}">
-                    <span class="text-gray-200 text-xs">◦</span>
-                    {{ sub.title|truncatechars:28 }}
-                </a>
-                {% endfor %}
-            </div>
+            <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Task Tree</h2>
+
+            <!-- Level 1 — Root -->
+            <a href="{% url 'task_detail' root.pk %}"
+                class="flex items-center gap-2 px-2 py-1.5 rounded text-sm mb-1 hover:bg-indigo-50
+                {% if task.pk == root.pk %}bg-indigo-100 text-indigo-700 font-medium{% else %}text-gray-700{% endif %}">
+                <span class="text-gray-400">●</span>
+                <span class="truncate">{{ root.title|truncatechars:24 }}</span>
+                {% if root.days_until_deadline is not None %}
+                    {% if root.days_until_deadline < 0 %}
+                        <span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+                    {% elif root.days_until_deadline <= 3 %}
+                        <span class="w-2 h-2 rounded-full bg-orange-400 shrink-0"></span>
+                    {% endif %}
+                {% endif %}
+            </a>
+
+            <!-- Level 2 — Root's subtasks -->
+            {% for l2 in root.subtasks.all %}
+            <a href="{% url 'task_detail' l2.pk %}"
+                class="flex items-center justify-between pl-5 pr-2 py-1.5 rounded text-xs mb-0.5 hover:bg-indigo-50
+                {% if task.pk == l2.pk %}bg-indigo-100 text-indigo-700 font-medium{% else %}text-gray-600{% endif %}">
+                <span class="flex items-center gap-1.5 truncate">
+                    <span class="text-gray-300">↳</span>
+                    {{ l2.title|truncatechars:20 }}
+                </span>
+                {% if l2.days_until_deadline is not None %}
+                    {% if l2.days_until_deadline < 0 %}
+                        <span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+                    {% elif l2.days_until_deadline <= 3 %}
+                        <span class="w-2 h-2 rounded-full bg-orange-400 shrink-0"></span>
+                    {% endif %}
+                {% endif %}
+            </a>
+
+            <!-- Level 3 — Subtask's subtasks -->
+            {% for l3 in l2.subtasks.all %}
+            <a href="{% url 'task_detail' l3.pk %}"
+                class="flex items-center justify-between pl-9 pr-2 py-1.5 rounded text-xs mb-0.5 hover:bg-indigo-50
+                {% if task.pk == l3.pk %}bg-indigo-100 text-indigo-700 font-medium{% else %}text-gray-500{% endif %}">
+                <span class="flex items-center gap-1.5 truncate">
+                    <span class="text-gray-200">↳</span>
+                    {{ l3.title|truncatechars:18 }}
+                </span>
+                {% if l3.days_until_deadline is not None %}
+                    {% if l3.days_until_deadline < 0 %}
+                        <span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span>
+                    {% elif l3.days_until_deadline <= 3 %}
+                        <span class="w-2 h-2 rounded-full bg-orange-400 shrink-0"></span>
+                    {% endif %}
+                {% endif %}
+            </a>
             {% endfor %}
+            {% endfor %}
+
+            <!-- Add subtask shortcut (only if not level 3) -->
+            {% if depth < 3 %}
+            <a href="{% url 'task_create' %}?parent={{ task.pk }}"
+                class="mt-3 flex items-center gap-1 pl-2 text-xs text-indigo-400 hover:text-indigo-600">
+                + Add Subtask
+            </a>
+            {% endif %}
         </div>
     </div>
 
-    <!-- Main Task Detail -->
+    <!-- Main Content -->
     <div class="flex-1 max-w-3xl">
 
-        <!-- Back button -->
-        <a href="{% url 'task_list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-indigo-600 mb-4">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-            Back to Tasks
-        </a>
+        <!-- Back + Edit + Delete -->
+        <div class="flex items-center justify-between mb-4">
+            <a href="{% url 'task_list' %}" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-indigo-600">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                Back to Tasks
+            </a>
+            <div class="flex gap-3">
+                <a href="{% url 'task_edit' task.pk %}" class="text-sm text-indigo-600 hover:underline">✏ Edit</a>
+                <a href="{% url 'task_delete' task.pk %}" class="text-sm text-red-500 hover:underline">🗑 Delete</a>
+            </div>
+        </div>
 
+        <!-- Title + Status -->
         <div class="flex justify-between items-start mb-6">
             <div>
                 <p class="text-xs text-gray-400 font-mono mb-1">{{ task.reference_number }}</p>
                 <h1 class="text-2xl font-bold text-gray-800">{{ task.title }}</h1>
             </div>
-            <span class="px-3 py-1 rounded-full text-sm font-medium
-                {% if task.status == 'open' %}bg-blue-100 text-blue-700
-                {% elif task.status == 'in_progress' %}bg-amber-100 text-amber-700
-                {% elif task.status == 'pending' %}bg-yellow-100 text-yellow-700
-                {% else %}bg-green-100 text-green-700{% endif %}">
-                {{ task.get_status_display }}
-            </span>
+            <form method="post" action="{% url 'update_status' task.pk %}">
+                {% csrf_token %}
+                <select name="status" onchange="this.form.submit()"
+                    class="px-3 py-1 rounded-full text-sm font-medium border-0 cursor-pointer focus:ring-2 focus:ring-indigo-400
+                    {% if task.status == 'open' %}bg-blue-100 text-blue-700
+                    {% elif task.status == 'in_progress' %}bg-amber-100 text-amber-700
+                    {% elif task.status == 'pending' %}bg-yellow-100 text-yellow-700
+                    {% else %}bg-green-100 text-green-700{% endif %}">
+                    <option value="open" {% if task.status == 'open' %}selected{% endif %}>Open</option>
+                    <option value="in_progress" {% if task.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                    <option value="pending" {% if task.status == 'pending' %}selected{% endif %}>Pending</option>
+                    <option value="done" {% if task.status == 'done' %}selected{% endif %}>Done</option>
+                </select>
+            </form>
         </div>
 
+        <!-- Task Info -->
         <div class="bg-white rounded-xl shadow p-6 mb-6 space-y-3 text-sm">
             <p><span class="font-medium text-gray-600">Description:</span> {{ task.description|default:"—" }}</p>
             <p><span class="font-medium text-gray-600">Priority:</span> {{ task.get_priority_display }}</p>
             <p><span class="font-medium text-gray-600">Assigned To:</span> {{ task.assigned_to|default:"Unassigned" }}</p>
             <p><span class="font-medium text-gray-600">Created By:</span> {{ task.created_by }}</p>
             <p><span class="font-medium text-gray-600">Deadline:</span> {{ task.deadline|default:"—" }}
-                {% if task.days_until_deadline is not None %}
+                {% if task.deadline_label %}
                     {% if task.days_until_deadline < 0 %}
-                        <span class="text-red-500">({{ task.days_until_deadline|cut:"-" }} days overdue)</span>
+                        <span class="text-red-500">({{ task.deadline_label }})</span>
                     {% else %}
-                        <span class="text-orange-500">({{ task.days_until_deadline }} days left)</span>
+                        <span class="text-orange-500">({{ task.deadline_label }})</span>
                     {% endif %}
                 {% endif %}
             </p>
@@ -83,11 +131,21 @@
         </div>
 
         <!-- Subtasks -->
+        {% if depth < 3 %}
         <div class="bg-white rounded-xl shadow p-6 mb-6">
             <h2 class="font-semibold text-gray-700 mb-3">Subtasks</h2>
             {% for sub in task.subtasks.all %}
             <div class="flex justify-between py-2 border-b text-sm">
-                <a href="{% url 'task_detail' sub.pk %}" class="text-indigo-600 hover:underline">{{ sub.title }}</a>
+                <a href="{% url 'task_detail' sub.pk %}" class="text-indigo-600 hover:underline flex items-center gap-2">
+                    {{ sub.title }}
+                    {% if sub.days_until_deadline is not None %}
+                        {% if sub.days_until_deadline < 0 %}
+                            <span class="w-2 h-2 rounded-full bg-red-500 inline-block" title="Overdue!"></span>
+                        {% elif sub.days_until_deadline <= 3 %}
+                            <span class="w-2 h-2 rounded-full bg-orange-400 inline-block" title="{{ sub.days_until_deadline }} days left"></span>
+                        {% endif %}
+                    {% endif %}
+                </a>
                 <span class="text-gray-400">{{ sub.get_status_display }}</span>
             </div>
             {% empty %}
@@ -95,6 +153,7 @@
             {% endfor %}
             <a href="{% url 'task_create' %}?parent={{ task.pk }}" class="mt-3 inline-block text-sm text-indigo-600 hover:underline">+ Add Subtask</a>
         </div>
+        {% endif %}
 
         <!-- Attachments -->
         <div class="bg-white rounded-xl shadow p-6 mb-6">
@@ -116,97 +175,12 @@
             {% empty %}
             <p class="text-gray-400 text-sm mb-3">No attachments yet.</p>
             {% endfor %}
-
             <form method="post" action="{% url 'add_attachment' task.pk %}" enctype="multipart/form-data" class="mt-4">
                 {% csrf_token %}
                 <input type="file" name="file" class="text-sm text-gray-600">
                 <button type="submit" class="ml-2 bg-gray-700 text-white px-3 py-1.5 rounded text-sm hover:bg-gray-800">Upload</button>
             </form>
         </div>
-
-        <!-- Attachment Preview Modal -->
-        <div id="attachmentModal" class="fixed inset-0 bg-black bg-opacity-60 z-50 hidden flex items-center justify-center">
-            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden">
-                
-                <!-- Modal Header -->
-                <div class="flex justify-between items-center px-6 py-4 border-b">
-                    <span id="modalFileName" class="font-medium text-gray-700 text-sm truncate"></span>
-                    <div class="flex items-center gap-4">
-                        <a id="modalDownload" href="#" download
-                            class="text-sm bg-indigo-600 text-white px-4 py-1.5 rounded hover:bg-indigo-700">
-                            ⬇ Download
-                        </a>
-                        <button onclick="closeAttachment()" class="text-gray-400 hover:text-gray-700 text-xl font-bold">✕</button>
-                    </div>
-                </div>
-
-                <!-- Modal Body -->
-                <div class="p-6 max-h-[75vh] overflow-auto flex items-center justify-center bg-gray-50">
-                    <!-- Image preview -->
-                    <img id="modalImage" src="" alt="" class="hidden max-w-full max-h-[65vh] rounded object-contain shadow"/>
-                    <!-- PDF preview -->
-                    <iframe id="modalPdf" src="" class="hidden w-full h-[65vh] rounded border"></iframe>
-                    <!-- Fallback -->
-                    <div id="modalFallback" class="hidden text-center text-gray-500">
-                        <div class="text-5xl mb-4">📄</div>
-                        <p class="text-sm mb-4">Preview not available for this file type.</p>
-                        <a id="modalFallbackDownload" href="#" download
-                            class="bg-indigo-600 text-white px-5 py-2 rounded hover:bg-indigo-700 text-sm">
-                            Download File
-                        </a>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <script>
-        function openAttachment(url, filename) {
-            const ext = filename.split('.').pop().toLowerCase();
-            const modal = document.getElementById('attachmentModal');
-            const img = document.getElementById('modalImage');
-            const pdf = document.getElementById('modalPdf');
-            const fallback = document.getElementById('modalFallback');
-
-            // Reset all
-            img.classList.add('hidden');
-            pdf.classList.add('hidden');
-            fallback.classList.add('hidden');
-            img.src = '';
-            pdf.src = '';
-
-            // Set filename and download links
-            document.getElementById('modalFileName').textContent = filename;
-            document.getElementById('modalDownload').href = url;
-            document.getElementById('modalFallbackDownload').href = url;
-
-            // Show correct preview
-            const imageTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
-            if (imageTypes.includes(ext)) {
-                img.src = url;
-                img.classList.remove('hidden');
-            } else if (ext === 'pdf') {
-                pdf.src = url;
-                pdf.classList.remove('hidden');
-            } else {
-                fallback.classList.remove('hidden');
-            }
-
-            modal.classList.remove('hidden');
-        }
-
-        function closeAttachment() {
-            const modal = document.getElementById('attachmentModal');
-            modal.classList.add('hidden');
-            document.getElementById('modalPdf').src = '';
-            document.getElementById('modalImage').src = '';
-        }
-
-        // Close on backdrop click
-        document.getElementById('attachmentModal').addEventListener('click', function(e) {
-            if (e.target === this) closeAttachment();
-        });
-        </script>
 
         <!-- Comments -->
         <div class="bg-white rounded-xl shadow p-6">
@@ -231,11 +205,63 @@
     </div>
 </div>
 
+<!-- Attachment Preview Modal -->
+<div id="attachmentModal" class="fixed inset-0 bg-black bg-opacity-60 z-50 hidden flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden">
+        <div class="flex justify-between items-center px-6 py-4 border-b">
+            <span id="modalFileName" class="font-medium text-gray-700 text-sm truncate"></span>
+            <div class="flex items-center gap-4">
+                <a id="modalDownload" href="#" download
+                    class="text-sm bg-indigo-600 text-white px-4 py-1.5 rounded hover:bg-indigo-700">⬇ Download</a>
+                <button onclick="closeAttachment()" class="text-gray-400 hover:text-gray-700 text-xl font-bold">✕</button>
+            </div>
+        </div>
+        <div class="p-6 max-h-[75vh] overflow-auto flex items-center justify-center bg-gray-50">
+            <img id="modalImage" src="" alt="" class="hidden max-w-full max-h-[65vh] rounded object-contain shadow"/>
+            <div id="modalFallback" class="hidden text-center text-gray-500">
+                <div class="text-5xl mb-4">📄</div>
+                <p class="text-sm mb-4">Preview not available for this file type.</p>
+                <a id="modalFallbackDownload" href="#" download
+                    class="bg-indigo-600 text-white px-5 py-2 rounded hover:bg-indigo-700 text-sm">Download File</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
-    function toggleOutline() {
-        const panel = document.getElementById('outlinePanel');
-        panel.classList.toggle('hidden');
+function openAttachment(url, filename) {
+    const ext = filename.split('.').pop().toLowerCase();
+    const modal = document.getElementById('attachmentModal');
+    const img = document.getElementById('modalImage');
+    const fallback = document.getElementById('modalFallback');
+
+    img.classList.add('hidden');
+    fallback.classList.add('hidden');
+    img.src = '';
+
+    document.getElementById('modalFileName').textContent = filename;
+    document.getElementById('modalDownload').href = url;
+    document.getElementById('modalFallbackDownload').href = url;
+
+    const imageTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
+    if (imageTypes.includes(ext)) {
+        img.src = url;
+        img.classList.remove('hidden');
+    } else {
+        fallback.classList.remove('hidden');
     }
+
+    modal.classList.remove('hidden');
+}
+
+function closeAttachment() {
+    document.getElementById('attachmentModal').classList.add('hidden');
+    document.getElementById('modalImage').src = '';
+}
+
+document.getElementById('attachmentModal').addEventListener('click', function(e) {
+    if (e.target === this) closeAttachment();
+});
 </script>
 
 {% endblock %}
